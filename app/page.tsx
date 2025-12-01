@@ -1,103 +1,147 @@
-import Image from "next/image";
+"use client"
+
+import { useState, useRef } from "react"
+import CanvasVisualizador from "@/components/canvas-visualizador"
+import PanelControl from "@/components/panel-control"
+import EstadisticasEvolucion from "@/components/estadisticas-evolucion"
+
+interface Ciudad {
+  x: number
+  y: number
+}
+
+interface Obstaculo {
+  x: number
+  y: number
+  ancho: number
+  alto: number
+}
+
+interface ResultadoEvolucion {
+  ruta: number[]
+  distancia: number
+  fitness: number
+  historial: number[]
+  sesion_id: string
+  rutasConColision?: number[]
+  penalidad?: number
+}
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm/6 text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-[family-name:var(--font-geist-mono)] font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [ciudades, setCiudades] = useState<Ciudad[]>([])
+  const [obstaculos, setObstaculos] = useState<Obstaculo[]>([])
+  const [resultado, setResultado] = useState<ResultadoEvolucion | null>(null)
+  const [cargando, setCargando] = useState(false)
+  const [modoAgregacion, setModoAgregacion] = useState<"ciudad" | "obstaculo">("ciudad")
+  const canvasRef = useRef<any>(null)
+  const sesionIdRef = useRef<string>("")
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+  const agregarCiudad = (x: number, y: number) => {
+    if (modoAgregacion === "ciudad") {
+      console.log("[v0] Agregando ciudad en:", { x, y })
+      setCiudades([...ciudades, { x, y }])
+    } else {
+      console.log("[v0] Agregando obstáculo en:", { x, y })
+      setObstaculos([...obstaculos, { x, y, ancho: 60, alto: 40 }])
+    }
+  }
+
+  const eliminarCiudad = (index: number) => {
+    setCiudades(ciudades.filter((_, i) => i !== index))
+  }
+
+  const eliminarObstaculo = (index: number) => {
+    setObstaculos(obstaculos.filter((_, i) => i !== index))
+  }
+
+  const limpiar = () => {
+    setCiudades([])
+    setObstaculos([])
+    setResultado(null)
+    setModoAgregacion("ciudad")
+  }
+
+  const evolucionar = async (generaciones: number) => {
+    if (ciudades.length < 2) {
+      alert("Se necesitan al menos 2 ciudades")
+      return
+    }
+
+    setCargando(true)
+    try {
+      const respuesta = await fetch("/api/evolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ciudades,
+          tamaño_poblacion: 50,
+          tasa_mutacion: 0.1,
+          tasa_cruce: 0.8,
+          generaciones,
+          obstaculos: obstaculos.length > 0 ? obstaculos : undefined,
+          sesion_id: sesionIdRef.current || undefined,
+        }),
+      })
+
+      if (!respuesta.ok) {
+        throw new Error("Error en la evolución")
+      }
+
+      const datos = await respuesta.json()
+      sesionIdRef.current = datos.sesion_id
+      setResultado(datos)
+      console.log("[v0] Resultado de evolución:", datos)
+    } catch (error) {
+      console.error("[v0] Error:", error)
+      alert("Error al evolucionar: " + (error instanceof Error ? error.message : "Desconocido"))
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      <header className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 py-6">
+          <h1 className="text-4xl font-bold text-gray-900">Algoritmo Genético - Problema del Agente Viajero</h1>
+          <p className="text-gray-600 mt-2">Resuelve el TSP usando selección natural, cruce y mutación</p>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <div className="bg-white rounded-lg shadow-lg p-4">
+              <CanvasVisualizador
+                ref={canvasRef}
+                ciudades={ciudades}
+                obstaculos={obstaculos}
+                ruta={resultado?.ruta}
+                rutasConColision={resultado?.rutasConColision}
+                onClick={agregarCiudad}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <PanelControl
+              ciudadesCount={ciudades.length}
+              obstaculosCount={obstaculos.length}
+              modoAgregacion={modoAgregacion}
+              onModoChange={setModoAgregacion}
+              onEvolucion={evolucionar}
+              onLimpiar={limpiar}
+              onEliminarCiudad={eliminarCiudad}
+              onEliminarObstaculo={eliminarObstaculo}
+              ciudades={ciudades}
+              obstaculos={obstaculos}
+              cargando={cargando}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+
+            {resultado && <EstadisticasEvolucion resultado={resultado} ciudades={ciudades} />}
+          </div>
         </div>
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
-  );
+  )
 }
