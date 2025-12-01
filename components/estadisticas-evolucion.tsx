@@ -96,7 +96,14 @@ export default function EstadisticasEvolucion({ resultado, ciudades }: Estadisti
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="generacion" tick={{ fontSize: 12 }} />
             <YAxis tick={{ fontSize: 12 }} />
-            <Tooltip formatter={(value) => value.toFixed(4)} />
+            <Tooltip
+              formatter={(value) => {
+                if (typeof value === "number") {
+                  return value.toFixed(4)
+                }
+                return value
+              }}
+            />
             <Line type="monotone" dataKey="fitness" stroke="#3b82f6" dot={false} strokeWidth={2} />
           </LineChart>
         </ResponsiveContainer>

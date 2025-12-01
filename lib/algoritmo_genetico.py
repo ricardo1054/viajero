@@ -1,3 +1,11 @@
+"""
+Algoritmo Genético para el Problema del Agente Viajero (TSP)
+Implementación en Python como referencia de la lógica.
+
+NOTA: Este archivo es una referencia. La API en producción usa TypeScript (/app/api/evolve/route.ts)
+para mejor rendimiento en Vercel. Este código puede ejecutarse localmente si necesitas la versión Python.
+"""
+
 from typing import List, Tuple
 import random
 import math
